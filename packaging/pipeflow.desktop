@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=PipeFlow
+GenericName=PipeWire Audio Mixer
+Comment=Modern PipeWire audio mixer, profile manager, and router
+Comment[pt_BR]=Mixer, gerenciador de perfis e roteador de áudio moderno para PipeWire
+Exec=pipeflow
+Icon=pipeflow
+Terminal=false
+Categories=AudioVideo;Audio;Mixer;
+Keywords=pipewire;audio;mixer;volume;routing;profiles;wayland;
+StartupWMClass=pipeflow
+StartupNotify=true

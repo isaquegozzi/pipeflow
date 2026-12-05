@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1a1b26"/>
+      <stop offset="100%" stop-color="#13141c"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7aa2f7"/>
+      <stop offset="100%" stop-color="#449dab"/>
+    </linearGradient>
+    <linearGradient id="vu" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="#9ece6a"/>
+      <stop offset="70%" stop-color="#e0af68"/>
+      <stop offset="100%" stop-color="#f7768e"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="24" fill="url(#bg)" stroke="#414868" stroke-width="3"/>
+  <!-- Three vertical fader tracks -->
+  <rect x="30" y="26" width="10" height="76" rx="5" fill="#0e0e14"/>
+  <rect x="59" y="26" width="10" height="76" rx="5" fill="#0e0e14"/>
+  <rect x="88" y="26" width="10" height="76" rx="5" fill="#0e0e14"/>
+  <!-- Active fader fills -->
+  <rect x="30" y="50" width="10" height="52" rx="5" fill="url(#accent)"/>
+  <rect x="59" y="34" width="10" height="68" rx="5" fill="url(#vu)"/>
+  <rect x="88" y="62" width="10" height="40" rx="5" fill="url(#accent)"/>
+  <!-- Signal routing arc -->
+  <path d="M35 50 C47 50, 48 36, 64 36 C80 36, 80 62, 93 62" fill="none" stroke="#c0caf5" stroke-opacity="0.35" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- Fader knobs -->
+  <rect x="24" y="44" width="22" height="12" rx="4" fill="#c0caf5" stroke="#7aa2f7" stroke-width="2"/>
+  <rect x="53" y="30" width="22" height="12" rx="4" fill="#c0caf5" stroke="#9ece6a" stroke-width="2"/>
+  <rect x="82" y="56" width="22" height="12" rx="4" fill="#c0caf5" stroke="#449dab" stroke-width="2"/>
+</svg>

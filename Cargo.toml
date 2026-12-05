@@ -1,0 +1,40 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/pipeflow-core",
+    "crates/pipeflow-pw",
+    "crates/pipeflow",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/isaquegozzi/pipeflow"
+description = "Modern, lightweight PipeWire audio mixer, profile manager, and router for Linux/Wayland"
+
+[workspace.dependencies]
+pipeflow-core = { path = "crates/pipeflow-core" }
+pipeflow-pw = { path = "crates/pipeflow-pw" }
+
+anyhow = "1.0"
+clap = { version = "4.6", features = ["derive"] }
+crossbeam-channel = "0.5"
+directories = "6.0"
+eframe = { version = "0.38", default-features = false, features = ["accesskit", "default_fonts", "glow", "system_fonts", "wayland", "x11"] }
+egui = "0.38"
+libspa = { version = "0.10", features = ["v0_3_65"] }
+notify = "8.2"
+pipewire = { version = "0.10", features = ["v0_3_44"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+toml = "0.8"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+opt-level = 3

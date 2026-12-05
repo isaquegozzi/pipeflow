@@ -1,0 +1,45 @@
+# Maintainer: Isaque Gozzi <isaquegozzi@users.noreply.github.com>
+pkgname=pipeflow
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Modern, lightweight PipeWire audio mixer, profile manager, and router for Linux/Wayland"
+arch=('x86_64')
+url="https://github.com/isaquegozzi/pipeflow"
+license=('MIT')
+depends=('pipewire' 'wayland' 'libxkbcommon' 'libglvnd')
+makedepends=('cargo' 'clang' 'pkgconf')
+optdepends=(
+    'wireplumber: session manager integration for default devices and stream routing'
+    'hyprland: automatic window rounding detection and keybind integration'
+)
+source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz")
+sha256sums=('SKIP')
+
+prepare() {
+    cd "${pkgname}-${pkgver}"
+    export RUSTUP_TOOLCHAIN=stable
+    cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+    cd "${pkgname}-${pkgver}"
+    export RUSTUP_TOOLCHAIN=stable
+    export CARGO_TARGET_DIR=target
+    cargo build --frozen --release --all-features -p pipeflow
+}
+
+check() {
+    cd "${pkgname}-${pkgver}"
+    export RUSTUP_TOOLCHAIN=stable
+    export CARGO_TARGET_DIR=target
+    cargo test --frozen -p pipeflow-core
+}
+
+package() {
+    cd "${pkgname}-${pkgver}"
+    install -Dm755 "target/release/${pkgname}" "${pkgdir}/usr/bin/${pkgname}"
+    install -Dm644 "packaging/${pkgname}.desktop" "${pkgdir}/usr/share/applications/${pkgname}.desktop"
+    install -Dm644 "packaging/${pkgname}.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/${pkgname}.svg"
+    install -Dm644 "packaging/${pkgname}.service" "${pkgdir}/usr/lib/systemd/user/${pkgname}.service"
+    install -Dm644 "LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}

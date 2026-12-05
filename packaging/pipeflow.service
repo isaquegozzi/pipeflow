@@ -1,0 +1,15 @@
+[Unit]
+Description=PipeFlow PipeWire Audio Routing & Virtual Bus Daemon
+Documentation=https://github.com/isaquegozzi/pipeflow
+After=pipewire.service wireplumber.service
+Wants=pipewire.service wireplumber.service
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/pipeflow daemon
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

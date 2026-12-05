@@ -1,0 +1,16 @@
+[package]
+name = "pipeflow-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Core audio graph domain, profile planner, and PipeWire-independent routing engine for pipeflow"
+
+[dependencies]
+directories.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+tempfile = "3.20"
