@@ -477,6 +477,7 @@ impl AudioBackend for MockAudioBackend {
                 name,
                 description,
                 target_sink_name,
+                volume_cubic,
             } => {
                 let full_name = AudioNode::node_name_for_bus(name);
                 let bus_id = if let Some(existing) = self.graph.node_by_name(&full_name) {
@@ -509,6 +510,13 @@ impl AudioBackend for MockAudioBackend {
                     );
                     id
                 };
+                if let Some(vol) = volume_cubic
+                    && let Some(node) = self.graph.nodes.get_mut(&bus_id)
+                {
+                    let linear = cubic_to_linear(*vol);
+                    let channels = node.channels.max(1);
+                    node.set_linear_volumes(vec![linear; channels]);
+                }
                 if let Some(target_id) = self.graph.node_by_name(target_sink_name).map(|n| n.id) {
                     self.link_nodes(bus_id, target_id);
                 }

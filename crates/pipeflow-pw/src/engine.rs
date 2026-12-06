@@ -179,6 +179,7 @@ enum PendingSyncKind {
 struct PendingBusLink {
     bus_node_name: String,
     target_sink_name: String,
+    volume_cubic: Option<f32>,
     reply: Option<Sender<CoreResult<()>>>,
 }
 
@@ -267,17 +268,22 @@ impl PwThreadState {
                 name,
                 description,
                 target_sink_name,
+                volume_cubic,
             } => {
                 let full_name = AudioNode::node_name_for_bus(&name);
-                let already_exists = self
+                let existing_id = self
                     .graph
                     .read()
                     .ok()
-                    .and_then(|g| g.node_by_name(&full_name).map(|n| n.id))
-                    .is_some();
+                    .and_then(|g| g.node_by_name(&full_name).map(|n| n.id));
 
-                if already_exists {
-                    let res = self.connect_virtual_bus(&full_name, &target_sink_name);
+                if let Some(bus_id) = existing_id {
+                    let mut res = self.connect_virtual_bus(&full_name, &target_sink_name);
+                    if res.is_ok()
+                        && let Some(vol) = volume_cubic
+                    {
+                        res = self.set_node_volume(bus_id, vol);
+                    }
                     if res.is_ok() {
                         let _ = self.schedule_sync(PendingSyncKind::Caller(reply));
                     } else {
@@ -300,11 +306,12 @@ impl PwThreadState {
                 match self.core.create_object::<Node>("adapter", &props) {
                     Ok(_lingering_proxy) => {
                         // WirePlumber instantiates the null-sink's monitor_FL/FR ports
-                        // asynchronously after node creation. Queue linking reactively as soon
-                        // as the bus's output ports appear in the registry.
+                        // asynchronously after node creation. Queue linking and initial volume
+                        // reactively as soon as the bus's output ports appear in the registry.
                         self.pending_bus_links.push(PendingBusLink {
                             bus_node_name: full_name,
                             target_sink_name,
+                            volume_cubic,
                             reply: Some(reply),
                         });
                     }
@@ -482,23 +489,23 @@ impl PwThreadState {
         let mut remaining = Vec::new();
         let pending = std::mem::take(&mut self.pending_bus_links);
         for mut item in pending {
-            let out_port_count = self
-                .graph
-                .read()
-                .ok()
-                .and_then(|g| {
-                    let bus = g.node_by_name(&item.bus_node_name)?;
-                    let count = g
-                        .ports
-                        .values()
-                        .filter(|p| p.node_id == bus.id && !p.is_input)
-                        .count();
-                    Some(count)
-                })
-                .unwrap_or(0);
+            let bus_ready = self.graph.read().ok().and_then(|g| {
+                let bus = g.node_by_name(&item.bus_node_name)?;
+                let count = g
+                    .ports
+                    .values()
+                    .filter(|p| p.node_id == bus.id && !p.is_input)
+                    .count();
+                (count >= 2).then_some(bus.id)
+            });
 
-            if out_port_count >= 2 {
-                let res = self.connect_virtual_bus(&item.bus_node_name, &item.target_sink_name);
+            if let Some(bus_id) = bus_ready {
+                let mut res = self.connect_virtual_bus(&item.bus_node_name, &item.target_sink_name);
+                if res.is_ok()
+                    && let Some(vol) = item.volume_cubic
+                {
+                    res = self.set_node_volume(bus_id, vol);
+                }
                 if let Some(reply) = item.reply.take() {
                     if res.is_ok() {
                         if self.schedule_sync(PendingSyncKind::Caller(reply)).is_err() {

@@ -129,7 +129,11 @@ pub enum AppCmd {
     /// List active playback streams
     List,
     /// Set or adjust an application's volume (e.g. 80%, +5%, -10%)
-    Volume { app: String, value: String },
+    Volume {
+        app: String,
+        #[arg(allow_hyphen_values = true)]
+        value: String,
+    },
     /// Mute, unmute, or toggle an application's stream
     Mute {
         app: String,
@@ -147,7 +151,11 @@ pub enum SinkCmd {
     /// Set the default output sink
     Default { sink: String },
     /// Set or adjust sink volume (supports @default)
-    Volume { sink: String, value: String },
+    Volume {
+        sink: String,
+        #[arg(allow_hyphen_values = true)]
+        value: String,
+    },
     /// Mute, unmute, or toggle a sink (supports @default)
     Mute {
         sink: String,
@@ -163,7 +171,11 @@ pub enum SourceCmd {
     /// Set the default input source
     Default { source: String },
     /// Set or adjust source volume (supports @default)
-    Volume { source: String, value: String },
+    Volume {
+        source: String,
+        #[arg(allow_hyphen_values = true)]
+        value: String,
+    },
     /// Mute, unmute, or toggle a source (supports @default)
     Mute {
         source: String,
@@ -879,6 +891,7 @@ fn run_bus_cmd(action: BusCmd, config_path: &Path, demo: bool, json_mode: bool) 
                 name: name.clone(),
                 description: desc.clone(),
                 target_sink_name,
+                volume_cubic: None,
             })?;
             backend.sync()?;
 

@@ -13,7 +13,7 @@ optdepends=(
     'hyprland: automatic window rounding detection and keybind integration'
 )
 source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('8f626f6cd4c2b2671217042f63bb89c06bc510e754f78d0f9ae06c84f1d1ec5c')
 
 prepare() {
     cd "${pkgname}-${pkgver}"
@@ -32,7 +32,7 @@ check() {
     cd "${pkgname}-${pkgver}"
     export RUSTUP_TOOLCHAIN=stable
     export CARGO_TARGET_DIR=target
-    cargo test --frozen -p pipeflow-core
+    cargo test --frozen --workspace --locked
 }
 
 package() {

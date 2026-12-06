@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 env:
   CARGO_TERM_COLOR: always
 
@@ -21,9 +24,9 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Test pipeflow-core (mocked PipeWire graph)
-        run: cargo test -p pipeflow-core --all-targets
+        run: cargo test --locked -p pipeflow-core --all-targets
       - name: Clippy pipeflow-core
-        run: cargo clippy -p pipeflow-core --all-targets -- -D warnings
+        run: cargo clippy --locked -p pipeflow-core --all-targets -- -D warnings
 
   linux-build-and-smoke:
     name: Full Linux/Wayland Build & CLI Smoke
@@ -47,16 +50,16 @@ jobs:
           components: clippy
       - uses: Swatinem/rust-cache@v2
       - name: Test full workspace
-        run: cargo test --workspace
+        run: cargo test --workspace --locked
       - name: Clippy full workspace
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: CLI smoke tests (--demo mode)
         run: |
           TMP_CFG=$(mktemp --suffix=.toml)
           rm -f "$TMP_CFG"
-          cargo run -- --demo --config "$TMP_CFG" status --json
-          cargo run -- --demo --config "$TMP_CFG" profile init
-          cargo run -- --demo --config "$TMP_CFG" profile list
-          cargo run -- --demo --config "$TMP_CFG" profile apply studio --dry-run
-          cargo run -- --demo --config "$TMP_CFG" app list --json
+          cargo run --locked -- --demo --config "$TMP_CFG" status --json
+          cargo run --locked -- --demo --config "$TMP_CFG" profile init
+          cargo run --locked -- --demo --config "$TMP_CFG" profile list
+          cargo run --locked -- --demo --config "$TMP_CFG" profile apply studio --dry-run
+          cargo run --locked -- --demo --config "$TMP_CFG" app list --json
           rm -f "$TMP_CFG"

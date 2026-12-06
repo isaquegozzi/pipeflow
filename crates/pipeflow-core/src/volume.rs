@@ -62,9 +62,11 @@ pub fn format_db(cubic: f32) -> String {
 /// Parse an absolute or relative volume specification into a clamped cubic value.
 ///
 /// Supported forms:
-/// - Percentages: `"80%"`, `"+5%"`, `"-10%"`
-/// - Unit floats: `"0.8"`, `"+0.05"`, `"-0.1"`
-/// - Whole numbers >= 2 (interpreted as percent): `"80"`, `"100"`
+/// - Explicit percentages (absolute or relative): `"50%"`, `"80%"`, `"150%"`, `"+10%"`, `"-10%"`, `"+1%"`
+/// - Absolute unit cubic values (`0.0..=1.5` without `%`): `"0"`, `"0.5"`, `"0.75"`, `"1.0"`, `"1.5"`
+/// - Relative fractional unit cubic deltas (`< 1.0` without `%`): `"+0.1"`, `"-0.05"`
+/// - Relative bare percentage points (`>= 1.0` without `%`): `"+1"`, `"-1"`, `"+1.5"`, `"-1.5"`, `"+2"`, `"-2"`, `"+5"`, `"+10"`, `"-10"`
+/// - Absolute bare percentages (`> 1.5` without `%`): `"50"`, `"100"`, `"120"`
 pub fn parse_volume_adjustment(spec: &str, current_cubic: f32) -> CoreResult<f32> {
     let trimmed = spec.trim();
     if trimmed.is_empty() {
@@ -85,6 +87,10 @@ pub fn parse_volume_adjustment(spec: &str, current_cubic: f32) -> CoreResult<f32
         (rest, false)
     };
 
+    if raw_num.is_empty() || raw_num.starts_with('+') || raw_num.starts_with('-') {
+        return Err(CoreError::InvalidVolume(spec.to_string()));
+    }
+
     let parsed: f32 = raw_num
         .parse()
         .map_err(|_| CoreError::InvalidVolume(spec.to_string()))?;
@@ -92,7 +98,8 @@ pub fn parse_volume_adjustment(spec: &str, current_cubic: f32) -> CoreResult<f32
         return Err(CoreError::InvalidVolume(spec.to_string()));
     }
 
-    let delta_or_val = if is_percent || (sign.is_none() && parsed > MAX_UI_VOLUME) {
+    let delta_or_val = if is_percent || (sign.is_some() && parsed >= 1.0) || parsed > MAX_UI_VOLUME
+    {
         parsed / 100.0
     } else {
         parsed
@@ -121,13 +128,63 @@ mod tests {
 
     #[test]
     fn parse_volume_formats() {
+        // Explicit percentages
+        assert!((parse_volume_adjustment("50%", 0.8).unwrap() - 0.50).abs() < 1e-5);
         assert!((parse_volume_adjustment("80%", 0.5).unwrap() - 0.80).abs() < 1e-5);
-        assert!((parse_volume_adjustment("0.75", 0.5).unwrap() - 0.75).abs() < 1e-5);
+        assert!((parse_volume_adjustment("150%", 0.5).unwrap() - MAX_UI_VOLUME).abs() < 1e-5);
         assert!((parse_volume_adjustment("+10%", 0.75).unwrap() - 0.85).abs() < 1e-5);
         assert!((parse_volume_adjustment("-20%", 0.10).unwrap() - 0.0).abs() < 1e-5);
         assert!((parse_volume_adjustment("+100%", 0.90).unwrap() - MAX_UI_VOLUME).abs() < 1e-5);
+
+        // Signed bare percentage points (>= 1.0, monotonic with no cliff in 1.0..=1.5)
+        assert!((parse_volume_adjustment("+1", 0.5).unwrap() - 0.51).abs() < 1e-5);
+        assert!((parse_volume_adjustment("-1", 0.5).unwrap() - 0.49).abs() < 1e-5);
+        assert!((parse_volume_adjustment("+1.5", 0.5).unwrap() - 0.515).abs() < 1e-5);
+        assert!((parse_volume_adjustment("-1.5", 0.5).unwrap() - 0.485).abs() < 1e-5);
+        assert!((parse_volume_adjustment("+2", 0.5).unwrap() - 0.52).abs() < 1e-5);
+        assert!((parse_volume_adjustment("-2", 0.5).unwrap() - 0.48).abs() < 1e-5);
+        assert!((parse_volume_adjustment("+5", 0.5).unwrap() - 0.55).abs() < 1e-5);
+        assert!((parse_volume_adjustment("-5", 0.5).unwrap() - 0.45).abs() < 1e-5);
+        assert!((parse_volume_adjustment("+10", 0.5).unwrap() - 0.60).abs() < 1e-5);
+        assert!((parse_volume_adjustment("-10", 0.5).unwrap() - 0.40).abs() < 1e-5);
+
+        // Unit cubic floats (absolute 0.0..=1.5 and relative fractional < 1.0)
+        assert!((parse_volume_adjustment("0", 0.8).unwrap() - 0.0).abs() < 1e-5);
+        assert!((parse_volume_adjustment("0.5", 0.8).unwrap() - 0.50).abs() < 1e-5);
+        assert!((parse_volume_adjustment("0.75", 0.5).unwrap() - 0.75).abs() < 1e-5);
+        assert!((parse_volume_adjustment("1", 0.5).unwrap() - 1.0).abs() < 1e-5);
+        assert!((parse_volume_adjustment("1.5", 0.5).unwrap() - MAX_UI_VOLUME).abs() < 1e-5);
+        assert!((parse_volume_adjustment("+0.1", 0.5).unwrap() - 0.60).abs() < 1e-5);
+        assert!((parse_volume_adjustment("-0.05", 0.5).unwrap() - 0.45).abs() < 1e-5);
+        assert!((parse_volume_adjustment("-0.1", 0.5).unwrap() - 0.40).abs() < 1e-5);
+
+        // Unsigned bare percentages (> MAX_UI_VOLUME) and clamping
+        assert!((parse_volume_adjustment("100", 0.5).unwrap() - 1.00).abs() < 1e-5);
         assert!((parse_volume_adjustment("120", 0.5).unwrap() - 1.20).abs() < 1e-5);
+        assert!((parse_volume_adjustment("200", 0.5).unwrap() - MAX_UI_VOLUME).abs() < 1e-5);
+        assert!((parse_volume_adjustment("+200", 0.5).unwrap() - MAX_UI_VOLUME).abs() < 1e-5);
+        assert!((parse_volume_adjustment("-200", 0.5).unwrap() - 0.0).abs() < 1e-5);
+
+        // Leading and trailing whitespace
+        assert!((parse_volume_adjustment("  +10  ", 0.5).unwrap() - 0.60).abs() < 1e-5);
+        assert!((parse_volume_adjustment("  -1.5  ", 0.5).unwrap() - 0.485).abs() < 1e-5);
+        assert!((parse_volume_adjustment("  50%  ", 0.8).unwrap() - 0.50).abs() < 1e-5);
+
+        // Invalid specifications
+        assert!(parse_volume_adjustment("", 0.5).is_err());
+        assert!(parse_volume_adjustment("   ", 0.5).is_err());
         assert!(parse_volume_adjustment("loud", 0.5).is_err());
+        assert!(parse_volume_adjustment("%", 0.5).is_err());
+        assert!(parse_volume_adjustment("+%", 0.5).is_err());
+        assert!(parse_volume_adjustment("++10", 0.5).is_err());
+        assert!(parse_volume_adjustment("+-10", 0.5).is_err());
+        assert!(parse_volume_adjustment("--10", 0.5).is_err());
+        assert!(parse_volume_adjustment("-+10", 0.5).is_err());
+        assert!(parse_volume_adjustment("NaN", 0.5).is_err());
+        assert!(parse_volume_adjustment("-NaN", 0.5).is_err());
+        assert!(parse_volume_adjustment("inf", 0.5).is_err());
+        assert!(parse_volume_adjustment("+inf", 0.5).is_err());
+        assert!(parse_volume_adjustment("-inf", 0.5).is_err());
     }
 
     #[test]

@@ -281,6 +281,7 @@ impl PipeflowGuiApp {
                         name: name.clone(),
                         description: description.clone(),
                         target_sink_name: target_name,
+                        volume_cubic: None,
                     }) {
                         Ok(()) => {
                             self.config.virtual_buses.retain(|b| b.name != name);

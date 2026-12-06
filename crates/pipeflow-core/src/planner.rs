@@ -39,6 +39,8 @@ pub enum GraphAction {
         name: String,
         description: String,
         target_sink_name: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        volume_cubic: Option<f32>,
     },
     ConnectVirtualBus {
         bus_node_name: String,
@@ -294,7 +296,6 @@ impl ProfilePlanner {
                 continue;
             };
 
-            let bus_node_name = AudioNode::node_name_for_bus(&bus_cfg.name);
             if let Some(existing) = graph.bus_by_name(&bus_cfg.name) {
                 let current_target = graph.virtual_bus_target(existing.id);
                 if current_target.map(|n| n.name.as_str()) != Some(target_sink.name.as_str()) {
@@ -317,8 +318,8 @@ impl ProfilePlanner {
                     name: bus_cfg.name.clone(),
                     description: bus_cfg.description.clone(),
                     target_sink_name: target_sink.name.clone(),
+                    volume_cubic: bus_cfg.volume,
                 });
-                let _ = bus_node_name;
             }
         }
     }
@@ -502,11 +503,14 @@ mod tests {
         };
 
         let plan = ProfilePlanner::plan_routing_rules(backend.graph(), &config);
-        assert!(
-            plan.actions
-                .iter()
-                .any(|a| matches!(a, GraphAction::EnsureVirtualBus { name, .. } if name == "game"))
-        );
+        assert!(plan.actions.iter().any(|a| matches!(
+            a,
+            GraphAction::EnsureVirtualBus {
+                name,
+                volume_cubic: Some(vol),
+                ..
+            } if name == "game" && (*vol - 0.9).abs() < 1e-5
+        )));
         assert!(plan.actions.iter().any(|a| matches!(
             a,
             GraphAction::RouteStream { stream_name, target_sink_name, .. }
@@ -514,6 +518,9 @@ mod tests {
         )));
 
         backend.apply_plan(&plan).unwrap();
+
+        let game_bus = backend.graph().bus_by_name("game").unwrap();
+        assert!((game_bus.volume - 0.9).abs() < 1e-4);
 
         let spotify = backend
             .graph()
@@ -523,5 +530,57 @@ mod tests {
             .unwrap();
         let target = backend.graph().stream_output_sink(spotify.id).unwrap();
         assert_eq!(target.name, "pipeflow.bus.game");
+
+        // Second reconciliation should be completely idempotent (no deferred volume fixup).
+        let second_plan = ProfilePlanner::plan_routing_rules(backend.graph(), &config);
+        assert!(
+            second_plan.is_empty(),
+            "expected idempotent plan after initial bus creation, got: {:?}",
+            second_plan.actions
+        );
+    }
+
+    #[test]
+    fn initial_virtual_bus_creation_applies_configured_volume() {
+        let mut backend = MockAudioBackend::demo_fixture();
+        let bus_ids: Vec<NodeId> = backend
+            .graph()
+            .virtual_buses()
+            .iter()
+            .map(|b| b.id)
+            .collect();
+        for id in bus_ids {
+            backend.remove_node(id);
+        }
+
+        let config = PipeflowConfig {
+            virtual_buses: vec![
+                VirtualBusConfig {
+                    name: "media".to_string(),
+                    description: "PipeFlow: Media".to_string(),
+                    target_sink: "@default".to_string(),
+                    volume: Some(0.65),
+                },
+                VirtualBusConfig {
+                    name: "comms".to_string(),
+                    description: "PipeFlow: Comms".to_string(),
+                    target_sink: "@default".to_string(),
+                    volume: None,
+                },
+            ],
+            ..Default::default()
+        };
+
+        let plan = ProfilePlanner::plan_bus_sync(backend.graph(), &config);
+        backend.apply_plan(&plan).unwrap();
+
+        let media = backend.graph().bus_by_name("media").unwrap();
+        assert!((media.volume - 0.65).abs() < 1e-4);
+
+        let comms = backend.graph().bus_by_name("comms").unwrap();
+        assert!((comms.volume - 1.0).abs() < 1e-4);
+
+        let followup = ProfilePlanner::plan_bus_sync(backend.graph(), &config);
+        assert!(followup.is_empty());
     }
 }
